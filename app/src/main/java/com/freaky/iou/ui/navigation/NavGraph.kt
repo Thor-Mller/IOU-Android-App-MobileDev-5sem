@@ -29,7 +29,8 @@ data class NewExpenseRoute(val groupId: String)
 @Serializable
 data class PaymentRoute(
     val expenseId: String,
-    val payAmount: Int
+    val payAmount: Int,
+    val groupId: String
 )
 @Serializable
 data object NewGroupRoute

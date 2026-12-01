@@ -31,3 +31,10 @@ type GroupUser @table(key: ["group", "user"]) {
   group: Group!
   user: User!
 }
+
+type Transaction @table {
+    creationTime: Timestamp! @default(expr: "request.time")
+    user: User!
+    amount: Int! @col(dataType: "bigint")
+    group: Group!
+}

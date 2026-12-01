@@ -128,7 +128,8 @@ mutation RemoveDebtorFromExpense(
 
 mutation AddPaymentToExpense(
   $expenseId: UUID!
-    $paymentAmount: Int!
+  $paymentAmount: Int!
+  $groupId: UUID!
 ) @auth(level: USER) @transaction {
   query @redact {
     expense(key: { id: $expenseId })
@@ -166,6 +167,15 @@ mutation AddPaymentToExpense(
       expenseId: { eq: $expenseId }
       userId: { eq_expr: "auth.uid" }
         shareAmount: { le: 0 }
+    }
+  )
+
+  transaction_insert(
+    data: {
+      groupId: $groupId
+      userId_expr: "auth.uid"
+      amount: $paymentAmount
+      creationTime_expr: "request.time"
     }
   )
 }

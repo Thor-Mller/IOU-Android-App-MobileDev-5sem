@@ -1,7 +1,12 @@
 package com.freaky.iou.ui.helpers
 
+import com.google.firebase.Timestamp
 import java.math.RoundingMode
+import java.text.SimpleDateFormat
 import java.util.Locale
+
+fun Timestamp.toDateTimeString(): String =
+    SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(this.toDate())
 
 fun Int.toKrString(showKr: Boolean = true): String {
     val whole = this / 100

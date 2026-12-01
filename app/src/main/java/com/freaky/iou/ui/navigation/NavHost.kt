@@ -157,11 +157,12 @@ fun AppNavigation() {
                     onAddExpense = {
                         navController.navigate(NewExpenseRoute(groupId = route.groupId))
                     },
-                    onExpenseClick = { expense, shareAmount ->
+                    onExpenseClick = { expense, shareAmount, group ->
                         navController.navigate(
                             PaymentRoute(
                                 expenseId = expense.id.toString(),
-                                payAmount = shareAmount
+                                payAmount = shareAmount,
+                                groupId = group.id.toString()
                             )
                         )
                     }
@@ -208,7 +209,8 @@ fun AppNavigation() {
                 val paymentViewModel: PaymentViewModel = viewModel {
                     PaymentViewModel(
                         expenseId = UUID.fromString(route.expenseId),
-                        payAmount = route.payAmount
+                        payAmount = route.payAmount,
+                        groupId = UUID.fromString(route.groupId)
                     )
                 }
 

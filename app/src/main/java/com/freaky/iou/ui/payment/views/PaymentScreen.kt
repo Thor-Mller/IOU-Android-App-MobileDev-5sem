@@ -142,7 +142,8 @@ fun PaymentScreenPreview() {
         val previewViewModel = remember {
             PaymentViewModel(
                 expenseId = UUID.randomUUID(),
-                payAmount = 20_000 // 200.00 kr in øre
+                payAmount = 20_000, // 200.00 kr in øre
+                groupId = UUID.randomUUID()
             )
         }
         PaymentScreen(viewModel = previewViewModel)
