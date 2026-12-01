@@ -4,15 +4,16 @@ type User @table {
   username: String! @unique @col(dataType: "varchar(50)")
   phone: String @unique @col(dataType: "varchar(50)")
   email: String! @unique @col(dataType: "varchar(50)")
-    totalMissing: Int! @col(dataType: "bigint")
-    totalDebt: Int! @col(dataType: "bigint")
+  totalMissing: Int! @col(dataType: "bigint")
+  totalDebt: Int! @col(dataType: "bigint")
+  fcmToken: String
 }
 
 type Expense @table {
   user: User!
   name: String! @col(dataType: "varchar(50)")
-    amount: Int! @col(dataType: "bigint")
-    payed: Int! @col(dataType: "bigint") @default(value: 0)
+  amount: Int! @col(dataType: "bigint")
+  payed: Int! @col(dataType: "bigint") @default(value: 0)
   group: Group!
 }
 

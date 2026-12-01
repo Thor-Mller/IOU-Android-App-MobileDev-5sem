@@ -126,6 +126,13 @@ mutation RemoveDebtorFromExpense(
   )
 }
 
+mutation UpdateUserFcmToken($fcmToken: String!) @auth(level: USER) {
+  user_update(
+    key: { id_expr: "auth.uid" }
+    data: { fcmToken: $fcmToken }
+  )
+}
+
 mutation AddPaymentToExpense(
   $expenseId: UUID!
   $paymentAmount: Int!
