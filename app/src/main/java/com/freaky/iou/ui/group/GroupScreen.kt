@@ -18,6 +18,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -26,7 +28,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
@@ -59,7 +60,8 @@ fun GroupScreen(
     viewModel: GroupViewModel,
     onOpenSummary: () -> Unit = {},
     onAddExpense: () -> Unit = {},
-    onExpenseClick: (expense: Expense, shareAmount: Int, group: Group) -> Unit = { _, _, _ -> }
+    onExpenseClick: (expense: Expense, shareAmount: Int, group: Group) -> Unit = { _, _, _ -> },
+    onOpenSettings: () -> Unit = {},
 ) {
     val state = viewModel.groupState
     var selectedTab by rememberSaveable { mutableStateOf(ExpenseTab.ACTIVE) }
@@ -100,10 +102,8 @@ fun GroupScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = state.group?.name?.ifBlank { "Group" } ?: "Group",
-                        style = MaterialTheme.typography.titleLarge
-                    )
+                    Text(text = state.group?.name?.ifBlank { "Group" } ?: "Group",
+                        style = MaterialTheme.typography.titleLarge)
                     state.group?.creator?.username?.let { creator ->
                         Text(
                             text = "Created by $creator",
@@ -112,8 +112,17 @@ fun GroupScreen(
                         )
                     }
                 }
-                OutlinedButton(onClick = onOpenSummary) {
-                    Text("Group Summary")
+                IconButton(onClick = onOpenSummary) {
+                    Icon(
+                        imageVector = Icons.Outlined.Info,
+                        contentDescription = "Summary Page"
+                    )
+                }
+                IconButton(onClick = onOpenSettings) {
+                    Icon(
+                        imageVector = Icons.Outlined.Settings,
+                        contentDescription = "Settings Page"
+                    )
                 }
             }
 
@@ -206,8 +215,7 @@ fun GroupScreen(
                                     Tab(
                                         selected = selectedTab == tab,
                                         onClick = { selectedTab = tab },
-                                        text = { Text("${tab.title} ($count)") }
-                                    )
+                                        text = { Text("${tab.title} ($count)") })
                                 }
                             }
 
@@ -235,15 +243,12 @@ fun GroupScreen(
                                         .fillMaxWidth()
                                         .weight(1f),
                                     contentPadding = PaddingValues(
-                                        horizontal = 16.dp,
-                                        vertical = 12.dp
+                                        horizontal = 16.dp, vertical = 12.dp
                                     ),
                                     verticalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
                                     items(
-                                        items = displayedExpenses,
-                                        key = { it.id }
-                                    ) { expense ->
+                                        items = displayedExpenses, key = { it.id }) { expense ->
                                         val userShare = state.userShares[expense]
                                             ?: state.userShares.entries.find { it.key.id == expense.id }?.value
                                             ?: 0
