@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import com.freaky.iou.ui.helpers.toDateTimeString
 import com.freaky.iou.ui.helpers.toKrString
 
 @Composable
@@ -110,10 +111,10 @@ private fun SummaryContent(state: GroupSummaryState) {
             CardHeader(label = "All-time spending", value = state.totalSpent.toKrString())
         }
 
-        Spacer(modifier = Modifier.weight(1f))
+        Spacer(modifier = Modifier.height(16.dp))
 
-        // Takes up to ~60% of the space and scrolls internally for large groups
-        SummaryCard(modifier = Modifier.weight(3f, fill = false)) {
+        // Both lists share the remaining space and scroll internally for large groups
+        SummaryCard(modifier = Modifier.weight(1f, fill = false)) {
             CardHeader(label = "Expenses", value = "kr")
             if (state.members.isEmpty()) {
                 Text(
@@ -146,7 +147,48 @@ private fun SummaryContent(state: GroupSummaryState) {
             }
         }
 
-        Spacer(modifier = Modifier.weight(1f))
+        Spacer(modifier = Modifier.height(16.dp))
+
+        SummaryCard(modifier = Modifier.weight(1f, fill = false)) {
+            CardHeader(label = "Transactions", value = "kr")
+            if (state.transactions.isEmpty()) {
+                Text(
+                    text = "No transactions yet.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                LazyColumn(
+                    contentPadding = PaddingValues(vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(items = state.transactions, key = { it.id }) { transaction ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text(
+                                    text = transaction.user.username,
+                                    style = MaterialTheme.typography.bodyLarge
+                                )
+                                Text(
+                                    text = transaction.creationTime.toDateTimeString(),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Text(
+                                text = transaction.amount.toKrString(),
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

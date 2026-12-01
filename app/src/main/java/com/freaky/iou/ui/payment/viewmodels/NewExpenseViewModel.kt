@@ -159,7 +159,11 @@ class NewExpenseViewModel(
                     }
 
                     if (currentUserShare != null) {
-                        Database.addPaymentToExpense(expenseId, currentUserShare)
+                        Database.addPaymentToExpense(
+                            expenseId,
+                            currentUserShare,
+                            groupId = uiState.groupId
+                        )
                     }
 
                     isSaving = false

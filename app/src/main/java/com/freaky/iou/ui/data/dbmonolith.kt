@@ -2,6 +2,7 @@ package com.freaky.iou.ui.data
 
 import com.freaky.iou.ui.data.models.Expense
 import com.freaky.iou.ui.data.models.Group
+import com.freaky.iou.ui.data.models.Transaction
 import com.freaky.iou.ui.data.models.User
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseUser
@@ -13,6 +14,7 @@ import com.google.firebase.dataconnect.generated.GetExpensesInGroupQuery
 import com.google.firebase.dataconnect.generated.GetGroupByIdQuery
 import com.google.firebase.dataconnect.generated.GetUserExpenseShareInGroupQuery
 import com.google.firebase.dataconnect.generated.GetUsersInGroupQuery
+import com.google.firebase.dataconnect.generated.ListTransactionsQuery
 import com.google.firebase.dataconnect.generated.SearchUsersByUsernameQuery
 import com.google.firebase.dataconnect.generated.SearchUsersInGroupQuery
 import com.google.firebase.dataconnect.generated.execute
@@ -44,6 +46,7 @@ object Database {
         connector.getCurrentUser.execute().data.user?.toUser()
             ?: throw IllegalStateException("No user found")
     }
+
     suspend fun createUserRecord(
         username: String,
         phone: String?,
@@ -66,6 +69,7 @@ object Database {
             }
         }
     }
+
     suspend fun signUp(user: User): Result<Unit> = safeCall {
         val firebaseUser = createAuthAccount(user.email, user.password).getOrThrow()
 
@@ -100,6 +104,7 @@ object Database {
     fun signOut() {
         auth.signOut()
     }
+
     private fun ensureAuthenticated() {
         if (auth.currentUser == null) throw IllegalStateException("User is not signed in.")
     }
@@ -125,6 +130,7 @@ object Database {
             amount = amount
         ).data.expense_insert.id
     }
+
     suspend fun addDebtorToExpense(
         expenseId: UUID,
         debtorUserId: String,
@@ -146,6 +152,7 @@ object Database {
         ensureAuthenticated()
         connector.deleteExpense.execute(expenseId)
     }
+
     suspend fun createGroup(name: String): Result<UUID> = safeCall {
         ensureAuthenticated()
         val response = connector.createGroup.execute(name = name)
@@ -169,10 +176,10 @@ object Database {
 
     suspend fun getUsersInGroup(
         groupId: UUID
-    ): Result<List<GetUsersInGroupQuery.Data.GroupUsersItem.User>> = safeCall {
+    ): Result<List<User>> = safeCall {
         ensureAuthenticated()
         val response = connector.getUsersInGroup.execute(groupId = groupId)
-        response.data.groupUsers.map { it.user }
+        response.data.groupUsers.map { it.user.toUser() }
     }
 
     suspend fun searchUsersInGroup(
@@ -211,19 +218,19 @@ object Database {
         ensureAuthenticated()
         // Usernames are stored lowercase, and `contains` is case-sensitive
         val response = connector.searchUsersByUsername.execute(search = search.trim().lowercase())
-        response.data.users.map {it.toUser()}
+        response.data.users.map { it.toUser() }
     }
 
     suspend fun getCurrentGroups(): Result<List<Group>> = safeCall {
         ensureAuthenticated()
         val response = connector.getCurrentGroups.execute()
-        response.data.groupUsers.map {it.group.toGroup()}
+        response.data.groupUsers.map { it.group.toGroup() }
     }
 
     suspend fun getExpensesInGroup(groupId: UUID): Result<List<Expense>> = safeCall {
         ensureAuthenticated()
         val response = connector.getExpensesInGroup.execute(groupId)
-        response.data.expenses.map {it.toExpense()}
+        response.data.expenses.map { it.toExpense() }
     }
 
     suspend fun getGroupData(groupId: UUID): Result<Group> = safeCall {
@@ -245,14 +252,36 @@ object Database {
 
     suspend fun addPaymentToExpense(
         expenseId: UUID,
-        paymentAmount: Int
+        paymentAmount: Int,
+        groupId: UUID
     ): Result<Unit> = safeCall {
         ensureAuthenticated()
         require(paymentAmount > 0) { "Payment amount must be greater than 0." }
 
         connector.addPaymentToExpense.execute(
+            groupId = groupId,
             expenseId = expenseId,
             paymentAmount = paymentAmount
+        )
+    }
+
+    /**
+    -------------------- Transactions --------------------
+     */
+
+    suspend fun getTransactions(groupId: UUID): Result<List<Transaction>> = safeCall {
+        ensureAuthenticated()
+        val response = connector.listTransactions.execute(groupId = groupId)
+        response.data.transactions.map { it.toTransaction(groupId) }
+    }
+
+    fun ListTransactionsQuery.Data.TransactionsItem.toTransaction(groupId: UUID): Transaction {
+        return Transaction(
+            id = this.id,
+            user = User(id = this.user.id, username = this.user.username),
+            amount = this.amount,
+            group = Group(id = groupId),
+            creationTime = this.creationTime
         )
     }
 
@@ -263,6 +292,7 @@ object Database {
             amount = this.amount
         )
     }
+
     private suspend inline fun <T> safeCall(block: () -> T): Result<T> =
         try {
             Result.success(block())
@@ -295,6 +325,7 @@ object Database {
             username = this.username
         )
     }
+
     fun GetCurrentGroupsQuery.Data.GroupUsersItem.Group.Creator.toUser(): User {
         return User(
             id = this.id,
@@ -347,4 +378,14 @@ object Database {
             username = this.username
         )
     }
+
+    fun GetUsersInGroupQuery.Data.GroupUsersItem.User.toUser(): User {
+        return User(
+            id = this.id,
+            email = this.email,
+            phone = this.phone,
+            username = this.username
+        )
+    }
+
 }

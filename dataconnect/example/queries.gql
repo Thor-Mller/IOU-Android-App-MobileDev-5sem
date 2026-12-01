@@ -48,6 +48,24 @@ query ListUsers @auth(level: USER, insecureReason: "Authenticated users can brow
   }
 }
 
+query ListTransactions($groupId: UUID!) @auth(level: USER) {
+  transactions(
+    where: {
+      groupId: { eq: $groupId }
+      group: { groupUsers_on_group: { exist: { userId: { eq_expr: "auth.uid" } } } }
+    }
+    orderBy: { creationTime: DESC }
+  ) {
+    id
+    creationTime
+    amount
+    user {
+      id
+      username
+    }
+  }
+}
+
 query GetCurrentUser @auth(level: USER) {
   user(key: { id_expr: "auth.uid" }) {
     id

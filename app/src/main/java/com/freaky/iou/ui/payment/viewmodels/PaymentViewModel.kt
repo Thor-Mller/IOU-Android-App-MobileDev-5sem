@@ -19,6 +19,7 @@ import kotlin.math.roundToInt
 @OptIn(ExperimentalMaterial3Api::class)
 class PaymentViewModel(
     private val expenseId: UUID,
+    private val groupId: UUID,
     payAmount: Int
 ) : ViewModel() {
 
@@ -87,8 +88,9 @@ class PaymentViewModel(
             state = state.copy(isLoading = true, error = null)
 
             Database.addPaymentToExpense(
+                groupId = groupId,
                 expenseId = expenseId,
-                paymentAmount = amountCents
+                paymentAmount = amountCents,
             )
                 .onSuccess {
                     state = state.copy(isLoading = false)

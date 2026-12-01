@@ -24,11 +24,13 @@ class GroupSummaryViewModel(
 
             val expensesDeferred = async { Database.getExpensesInGroup(groupId) }
             val membersDeferred = async { Database.getUsersInGroup(groupId) }
+            val transactionsDeferred = async { Database.getTransactions(groupId) }
 
             val expensesResult = expensesDeferred.await()
             val membersResult = membersDeferred.await()
+            val transactionsResult = transactionsDeferred.await()
 
-            val firstError = listOf(expensesResult, membersResult)
+            val firstError = listOf(expensesResult, membersResult, transactionsResult)
                 .firstNotNullOfOrNull { it.exceptionOrNull()?.message }
 
             if (firstError != null) {
@@ -55,6 +57,8 @@ class GroupSummaryViewModel(
             state = state.copy(
                 totalSpent = expenses.sumOf { it.amount },
                 members = members,
+                // Already sorted newest first by the ListTransactions query
+                transactions = transactionsResult.getOrThrow(),
                 isLoading = false
             )
         }

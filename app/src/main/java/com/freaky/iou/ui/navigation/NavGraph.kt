@@ -24,12 +24,16 @@ data class GroupRoute(val groupId: String)
 data class GroupSummaryRoute(val groupId: String)
 
 @Serializable
+data class GroupSettingsRoute(val groupId: String)
+
+@Serializable
 data class NewExpenseRoute(val groupId: String)
 
 @Serializable
 data class PaymentRoute(
     val expenseId: String,
-    val payAmount: Int
+    val payAmount: Int,
+    val groupId: String
 )
 @Serializable
 data object NewGroupRoute

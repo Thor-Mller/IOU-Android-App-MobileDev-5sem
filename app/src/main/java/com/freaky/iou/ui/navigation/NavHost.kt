@@ -15,6 +15,8 @@ import com.freaky.iou.ui.auth.signup.SignupScreen
 import com.freaky.iou.ui.expense.NewExpenseViewModel
 import com.freaky.iou.ui.group.GroupScreen
 import com.freaky.iou.ui.group.GroupViewModel
+import com.freaky.iou.ui.groupsettings.GroupSettingsScreen
+import com.freaky.iou.ui.groupsettings.GroupSettingsViewModel
 import com.freaky.iou.ui.groupsummary.GroupSummaryScreen
 import com.freaky.iou.ui.groupsummary.GroupSummaryViewModel
 import com.freaky.iou.ui.home.HomeScreen
@@ -38,6 +40,7 @@ object ReAuthGraph
 
 @Serializable
 object HomeGraph
+
 @Serializable
 object AccountGraph
 
@@ -77,17 +80,15 @@ fun AppNavigation() {
     ) {
         navigation<SplashGraph>(startDestination = SplashRoute) {
             composable<SplashRoute> {
-                SplashScreen(
-                    onGoToAuth = {
+                SplashScreen(onGoToAuth = {
                     navController.navigate(AuthGraph) {
                         popUpTo(SplashGraph) { inclusive = true }
                     }
-                    },
-                    onGoToReAuth = {
-                        navController.navigate(ReAuthGraph) {
-                            popUpTo(SplashGraph) { inclusive = true }
-                        }
-                    })
+                }, onGoToReAuth = {
+                    navController.navigate(ReAuthGraph) {
+                        popUpTo(SplashGraph) { inclusive = true }
+                    }
+                })
             }
         }
 
@@ -114,32 +115,27 @@ fun AppNavigation() {
 
         navigation<ReAuthGraph>(startDestination = ReAuthRoute) {
             composable<ReAuthRoute> {
-                ReAuthScreen(
-                    onLogout = {
-                        navController.navigate(AuthGraph) {
-                            popUpTo(ReAuthGraph) { inclusive = true }
-                        }
-                    },
-                    onUnlocked = {
-                        navController.navigate(HomeGraph) {
-                            popUpTo(ReAuthGraph) { inclusive = true }
-                        }
-                    })
+                ReAuthScreen(onLogout = {
+                    navController.navigate(AuthGraph) {
+                        popUpTo(ReAuthGraph) { inclusive = true }
+                    }
+                }, onUnlocked = {
+                    navController.navigate(HomeGraph) {
+                        popUpTo(ReAuthGraph) { inclusive = true }
+                    }
+                })
             }
         }
 
         navigation<HomeGraph>(startDestination = HomeRoute) {
             composable<HomeRoute> {
-                HomeScreen(
-                    onNavigateToCreateNewGroup = {
-                        navController.navigate(NewGroupRoute) {}
-                    },
-                    onNavigateToAccountSettings = {
-                        navController.navigate(AccountGraph) {}
-                    },
-                    onGoToGroup = { groupId ->
-                        navController.navigate(GroupRoute(groupId.toString()))
-                    })
+                HomeScreen(onNavigateToCreateNewGroup = {
+                    navController.navigate(NewGroupRoute) {}
+                }, onNavigateToAccountSettings = {
+                    navController.navigate(AccountGraph) {}
+                }, onGoToGroup = { groupId ->
+                    navController.navigate(GroupRoute(groupId.toString()))
+                })
             }
             composable<GroupRoute> { backStackEntry ->
                 val route = backStackEntry.toRoute<GroupRoute>()
@@ -154,14 +150,18 @@ fun AppNavigation() {
                     onOpenSummary = {
                         navController.navigate(GroupSummaryRoute(groupId = route.groupId))
                     },
+                    onOpenSettings = {
+                      navController.navigate(GroupSettingsRoute(groupId = route.groupId))
+                    },
                     onAddExpense = {
                         navController.navigate(NewExpenseRoute(groupId = route.groupId))
                     },
-                    onExpenseClick = { expense, shareAmount ->
+                    onExpenseClick = { expense, shareAmount, group ->
                         navController.navigate(
                             PaymentRoute(
                                 expenseId = expense.id.toString(),
-                                payAmount = shareAmount
+                                payAmount = shareAmount,
+                                groupId = group.id.toString()
                             )
                         )
                     }
@@ -177,11 +177,26 @@ fun AppNavigation() {
                 }
 
                 GroupSummaryScreen(
-                    viewModel = summaryViewModel,
-                    onBack = {
+                    viewModel = summaryViewModel, onBack = {
                         navController.navigateUp()
+                    })
+            }
+
+            composable<GroupSettingsRoute> { backStackEntry ->
+                val route = backStackEntry.toRoute<GroupSettingsRoute>()
+                val groupId = UUID.fromString(route.groupId)
+
+                val settingsViewModel: GroupSettingsViewModel = viewModel {
+                    GroupSettingsViewModel(groupId = groupId)
+                }
+
+                GroupSettingsScreen(viewModel = settingsViewModel, goBack = {
+                    navController.navigateUp()
+                }, goHome = {
+                    navController.navigate(HomeGraph) {
+                        popUpTo(HomeGraph) { inclusive = true }
                     }
-                )
+                })
             }
 
             composable<NewExpenseRoute> { backStackEntry ->
@@ -192,15 +207,11 @@ fun AppNavigation() {
                     NewExpenseViewModel(initialGroupId = groupId)
                 }
 
-                NewExpenseScreen(
-                    viewModel = expenseViewModel,
-                    onCreate = {
-                        navController.navigateUp()
-                    },
-                    onCancel = {
-                        navController.navigateUp()
-                    }
-                )
+                NewExpenseScreen(viewModel = expenseViewModel, onCreate = {
+                    navController.navigateUp()
+                }, onCancel = {
+                    navController.navigateUp()
+                })
             }
 
             composable<PaymentRoute> { backStackEntry ->
@@ -208,31 +219,27 @@ fun AppNavigation() {
                 val paymentViewModel: PaymentViewModel = viewModel {
                     PaymentViewModel(
                         expenseId = UUID.fromString(route.expenseId),
-                        payAmount = route.payAmount
+                        payAmount = route.payAmount,
+                        groupId = UUID.fromString(route.groupId)
                     )
                 }
 
                 PaymentScreen(
-                    viewModel = paymentViewModel,
-                    onPaymentSuccess = {
+                    viewModel = paymentViewModel, onPaymentSuccess = {
                         navController.navigateUp()
-                    }
-                )
+                    })
             }
 
             composable<NewGroupRoute> {
-                NewGroupScreen(
-                    onCancel = {
-                        navController.navigateUp()
-                    },
-                    onGroupCreated = { groupId ->
-                        navController.navigate(GroupRoute(groupId = groupId.toString())) {
-                            popUpTo<HomeRoute> {
-                                inclusive = false
-                            }
+                NewGroupScreen(onCancel = {
+                    navController.navigateUp()
+                }, onGroupCreated = { groupId ->
+                    navController.navigate(GroupRoute(groupId = groupId.toString())) {
+                        popUpTo<HomeRoute> {
+                            inclusive = false
                         }
                     }
-                )
+                })
             }
         }
 
