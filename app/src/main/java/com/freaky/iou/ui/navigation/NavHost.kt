@@ -145,19 +145,27 @@ fun AppNavigation() {
                     GroupViewModel(groupId = groupId)
                 }
 
-                GroupScreen(viewModel = groupViewModel, onOpenSummary = {
-                    navController.navigate(GroupSummaryRoute(groupId = route.groupId))
-                }, onOpenSettings = {
-                    navController.navigate(GroupSettingsRoute(groupId = route.groupId))
-                }, onAddExpense = {
-                    navController.navigate(NewExpenseRoute(groupId = route.groupId))
-                }, onExpenseClick = { expense, shareAmount ->
-                    navController.navigate(
-                        PaymentRoute(
-                            expenseId = expense.id.toString(), payAmount = shareAmount
+                GroupScreen(
+                    viewModel = groupViewModel,
+                    onOpenSummary = {
+                        navController.navigate(GroupSummaryRoute(groupId = route.groupId))
+                    },
+                    onOpenSettings = {
+                      navController.navigate(GroupSettingsRoute(groupId = route.groupId))
+                    },
+                    onAddExpense = {
+                        navController.navigate(NewExpenseRoute(groupId = route.groupId))
+                    },
+                    onExpenseClick = { expense, shareAmount, group ->
+                        navController.navigate(
+                            PaymentRoute(
+                                expenseId = expense.id.toString(),
+                                payAmount = shareAmount,
+                                groupId = group.id.toString()
+                            )
                         )
-                    )
-                })
+                    }
+                )
             }
 
             composable<GroupSummaryRoute> { backStackEntry ->
@@ -210,7 +218,9 @@ fun AppNavigation() {
                 val route = backStackEntry.toRoute<PaymentRoute>()
                 val paymentViewModel: PaymentViewModel = viewModel {
                     PaymentViewModel(
-                        expenseId = UUID.fromString(route.expenseId), payAmount = route.payAmount
+                        expenseId = UUID.fromString(route.expenseId),
+                        payAmount = route.payAmount,
+                        groupId = UUID.fromString(route.groupId)
                     )
                 }
 

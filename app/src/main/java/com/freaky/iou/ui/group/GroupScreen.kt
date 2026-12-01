@@ -47,6 +47,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.freaky.iou.ui.data.models.Expense
+import com.freaky.iou.ui.data.models.Group
 import com.freaky.iou.ui.helpers.toKrString
 import com.freaky.iou.ui.theme.IOUTheme
 
@@ -59,7 +60,7 @@ fun GroupScreen(
     viewModel: GroupViewModel,
     onOpenSummary: () -> Unit = {},
     onAddExpense: () -> Unit = {},
-    onExpenseClick: (expense: Expense, shareAmount: Int) -> Unit = { _, _ -> },
+    onExpenseClick: (expense: Expense, shareAmount: Int, group: Group) -> Unit = { _, _, _ -> },
     onOpenSettings: () -> Unit = {},
 ) {
     val state = viewModel.groupState
@@ -256,7 +257,14 @@ fun GroupScreen(
                                             expense = expense,
                                             userShareAmount = userShare,
                                             isArchived = selectedTab == ExpenseTab.ARCHIVED,
-                                            onClick = { onExpenseClick(expense, userShare) })
+                                            onClick = {
+                                                onExpenseClick(
+                                                    expense,
+                                                    userShare,
+                                                    state.group ?: Group()
+                                                )
+                                            }
+                                        )
                                     }
                                 }
                             }

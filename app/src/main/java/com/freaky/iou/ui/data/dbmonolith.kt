@@ -2,6 +2,7 @@ package com.freaky.iou.ui.data
 
 import com.freaky.iou.ui.data.models.Expense
 import com.freaky.iou.ui.data.models.Group
+import com.freaky.iou.ui.data.models.Transaction
 import com.freaky.iou.ui.data.models.User
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseUser
@@ -13,6 +14,7 @@ import com.google.firebase.dataconnect.generated.GetExpensesInGroupQuery
 import com.google.firebase.dataconnect.generated.GetGroupByIdQuery
 import com.google.firebase.dataconnect.generated.GetUserExpenseShareInGroupQuery
 import com.google.firebase.dataconnect.generated.GetUsersInGroupQuery
+import com.google.firebase.dataconnect.generated.ListTransactionsQuery
 import com.google.firebase.dataconnect.generated.SearchUsersByUsernameQuery
 import com.google.firebase.dataconnect.generated.SearchUsersInGroupQuery
 import com.google.firebase.dataconnect.generated.execute
@@ -250,14 +252,36 @@ object Database {
 
     suspend fun addPaymentToExpense(
         expenseId: UUID,
-        paymentAmount: Int
+        paymentAmount: Int,
+        groupId: UUID
     ): Result<Unit> = safeCall {
         ensureAuthenticated()
         require(paymentAmount > 0) { "Payment amount must be greater than 0." }
 
         connector.addPaymentToExpense.execute(
+            groupId = groupId,
             expenseId = expenseId,
             paymentAmount = paymentAmount
+        )
+    }
+
+    /**
+    -------------------- Transactions --------------------
+     */
+
+    suspend fun getTransactions(groupId: UUID): Result<List<Transaction>> = safeCall {
+        ensureAuthenticated()
+        val response = connector.listTransactions.execute(groupId = groupId)
+        response.data.transactions.map { it.toTransaction(groupId) }
+    }
+
+    fun ListTransactionsQuery.Data.TransactionsItem.toTransaction(groupId: UUID): Transaction {
+        return Transaction(
+            id = this.id,
+            user = User(id = this.user.id, username = this.user.username),
+            amount = this.amount,
+            group = Group(id = groupId),
+            creationTime = this.creationTime
         )
     }
 
