@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.freaky.iou.ui.auth.components.EmailTextField
 import com.freaky.iou.ui.auth.components.PasswordTextField
+import com.freaky.iou.ui.helpers.DoubleBackToExit
 import com.freaky.iou.ui.theme.IOUTheme
 import kotlinx.coroutines.launch
 
@@ -39,6 +40,8 @@ fun LoginScreen(
     onLoginSuccess: (String) -> Unit = {},
 ) {
     val state = viewModel.state
+
+    DoubleBackToExit()
 
     val scope = rememberCoroutineScope()
 

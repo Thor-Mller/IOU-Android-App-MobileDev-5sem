@@ -3,8 +3,6 @@ package com.freaky.iou.ui.home
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
-import androidx.activity.compose.BackHandler
-import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -32,7 +30,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -43,7 +40,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -60,6 +56,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.freaky.iou.ui.helpers.DoubleBackToExit
 import com.freaky.iou.ui.theme.IOUTheme
 import java.util.UUID
 
@@ -106,33 +103,7 @@ fun HomeScreen(
         viewModel.loadGroups()
     }
 
-    val activity = LocalActivity.current
-    var showLeaveDialog by remember { mutableStateOf(false) }
-
-    BackHandler {
-        showLeaveDialog = true
-    }
-
-    if (showLeaveDialog) {
-        AlertDialog(
-            onDismissRequest = { showLeaveDialog = false },
-            title = { Text("Leave the app?") },
-            text = { Text("Are you sure you want to leave the app?") },
-            confirmButton = {
-                TextButton(onClick = {
-                    showLeaveDialog = false
-                    activity?.finish()
-                }) {
-                    Text("Leave")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showLeaveDialog = false }) {
-                    Text("Cancel")
-                }
-            }
-        )
-    }
+    DoubleBackToExit()
 
     Surface(
         modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background
