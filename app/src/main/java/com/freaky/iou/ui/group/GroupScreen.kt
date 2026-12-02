@@ -256,34 +256,35 @@ fun GroupScreen(
                                         .fillMaxWidth()
                                         .weight(1f),
                                 ) {
-                                  LazyColumn(
+                                    LazyColumn(
                                         contentPadding = PaddingValues(
                                             horizontal = 16.dp, vertical = 12.dp
                                         ), verticalArrangement = Arrangement.spacedBy(12.dp)
                                     ) {
-                                    items(
-                                        items = displayedExpenses, key = { it.id }) { expense ->
-                                        val userShare = state.userShares[expense]
-                                            ?: state.userShares.entries.find { it.key.id == expense.id }?.value
-                                            ?: 0
-                                        val isOwner = expense.user.id == state.currentUser.id
+                                        items(
+                                            items = displayedExpenses, key = { it.id }) { expense ->
+                                            val userShare = state.userShares[expense]
+                                                ?: state.userShares.entries.find { it.key.id == expense.id }?.value
+                                                ?: 0
+                                            val isOwner = expense.user.id == state.currentUser.id
 
-                                        ExpenseCard(
-                                            expense = expense,
-                                            userShareAmount = userShare,
-                                            isArchived = selectedTab == ExpenseTab.ARCHIVED,
-                                            onClick = {
-                                                onExpenseClick(
-                                                    expense,
-                                                    userShare,
-                                                    state.group ?: Group()
-                                                )
-                                            },
-                                            onDeleteExpense = onDeleteExpense,
-                                            modifier = Modifier.fillMaxWidth(),
-                                            viewModel = viewModel,
-                                            isOwner = isOwner,
-                                        )
+                                            ExpenseCard(
+                                                expense = expense,
+                                                userShareAmount = userShare,
+                                                isArchived = selectedTab == ExpenseTab.ARCHIVED,
+                                                onClick = {
+                                                    onExpenseClick(
+                                                        expense,
+                                                        userShare,
+                                                        state.group ?: Group()
+                                                    )
+                                                },
+                                                onDeleteExpense = onDeleteExpense,
+                                                modifier = Modifier.fillMaxWidth(),
+                                                viewModel = viewModel,
+                                                isOwner = isOwner,
+                                            )
+                                        }
                                     }
                                 }
                             }
