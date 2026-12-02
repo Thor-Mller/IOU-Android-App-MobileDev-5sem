@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.outlined.Info
@@ -66,6 +67,7 @@ fun GroupScreen(
     onExpenseClick: (expense: Expense, shareAmount: Int, group: Group) -> Unit = { _, _, _ -> },
     onOpenSettings: () -> Unit = {},
     onDeleteExpense: (expense: Expense) -> Unit = {}
+    onBack: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val state = viewModel.groupState
@@ -106,6 +108,12 @@ fun GroupScreen(
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                IconButton(onClick = onBack) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back"
+                    )
+                }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(text = state.group?.name?.ifBlank { "Group" } ?: "Group",
                         style = MaterialTheme.typography.titleLarge)
