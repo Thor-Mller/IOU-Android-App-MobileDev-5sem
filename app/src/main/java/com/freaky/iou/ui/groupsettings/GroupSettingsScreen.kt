@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -26,7 +27,12 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.freaky.iou.ui.data.models.User
 import com.freaky.iou.ui.newgroup.components.MemberCard
 import com.freaky.iou.ui.theme.IOUTheme
 import kotlinx.coroutines.launch
@@ -50,6 +57,8 @@ fun GroupSettingsScreen(
     val state = viewModel.state
 
     val scope = rememberCoroutineScope()
+
+    var memberToRemove by remember { mutableStateOf<User?>(null) }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         viewModel.refresh()
@@ -173,7 +182,7 @@ fun GroupSettingsScreen(
                     items(items = state.members, key = { it.id } // Better to key by unique user ID
                     ) { member ->
                         MemberCard(member) {
-                            viewModel.removeMember(member)
+                            memberToRemove = member
                         }
                     }
                 }
@@ -195,6 +204,27 @@ fun GroupSettingsScreen(
                 }
 
             }
+        }
+
+        memberToRemove?.let { member ->
+            AlertDialog(
+                onDismissRequest = { memberToRemove = null },
+                title = { Text("Remove member?") },
+                text = { Text("Are you sure you want to remove ${member.username} from the group?") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        viewModel.removeMember(member)
+                        memberToRemove = null
+                    }) {
+                        Text("Remove", color = MaterialTheme.colorScheme.error)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { memberToRemove = null }) {
+                        Text("Cancel")
+                    }
+                }
+            )
         }
 
     }
