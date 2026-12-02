@@ -26,15 +26,12 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.freaky.iou.ui.newgroup.components.MemberCard
-import com.freaky.iou.ui.theme.IOUTheme
 import java.util.UUID
 
 @Composable
@@ -175,13 +172,5 @@ fun NewGroupScreen(
                 }
             }
         }
-    }
-}
-
-@Preview(showBackground = true, showSystemUi = true)
-@Composable
-fun NewGroupScreenPreview() {
-    IOUTheme(darkTheme = false) {
-        NewGroupScreen(viewModel = remember { NewGroupViewModel() })
     }
 }

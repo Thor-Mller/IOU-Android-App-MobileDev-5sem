@@ -3,6 +3,7 @@ package com.freaky.iou.ui.navigation
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -12,6 +13,7 @@ import androidx.navigation.toRoute
 import com.freaky.iou.ui.accountsettings.AccountSettingsView
 import com.freaky.iou.ui.auth.login.LoginScreen
 import com.freaky.iou.ui.auth.signup.SignupScreen
+import com.freaky.iou.ui.data.AppDatabase
 import com.freaky.iou.ui.expense.NewExpenseViewModel
 import com.freaky.iou.ui.group.GroupScreen
 import com.freaky.iou.ui.group.GroupViewModel
@@ -140,9 +142,9 @@ fun AppNavigation() {
             composable<GroupRoute> { backStackEntry ->
                 val route = backStackEntry.toRoute<GroupRoute>()
                 val groupId = UUID.fromString(route.groupId)
-
+                val context = LocalContext.current
                 val groupViewModel: GroupViewModel = viewModel {
-                    GroupViewModel(groupId = groupId)
+                    GroupViewModel(groupId = groupId, appDb = AppDatabase.getInstance(context))
                 }
 
                 GroupScreen(
@@ -176,9 +178,13 @@ fun AppNavigation() {
             composable<GroupSummaryRoute> { backStackEntry ->
                 val route = backStackEntry.toRoute<GroupSummaryRoute>()
                 val groupId = UUID.fromString(route.groupId)
+                val context = LocalContext.current
 
                 val summaryViewModel: GroupSummaryViewModel = viewModel {
-                    GroupSummaryViewModel(groupId = groupId)
+                    GroupSummaryViewModel(
+                        groupId = groupId,
+                        appDb = AppDatabase.getInstance(context)
+                    )
                 }
 
                 GroupSummaryScreen(
@@ -190,9 +196,13 @@ fun AppNavigation() {
             composable<GroupSettingsRoute> { backStackEntry ->
                 val route = backStackEntry.toRoute<GroupSettingsRoute>()
                 val groupId = UUID.fromString(route.groupId)
+                val context = LocalContext.current
 
                 val settingsViewModel: GroupSettingsViewModel = viewModel {
-                    GroupSettingsViewModel(groupId = groupId)
+                    GroupSettingsViewModel(
+                        groupId = groupId,
+                        appDb = AppDatabase.getInstance(context)
+                    )
                 }
 
                 GroupSettingsScreen(viewModel = settingsViewModel, goBack = {
@@ -207,9 +217,13 @@ fun AppNavigation() {
             composable<NewExpenseRoute> { backStackEntry ->
                 val route = backStackEntry.toRoute<NewExpenseRoute>()
                 val groupId = UUID.fromString(route.groupId)
+                val context = LocalContext.current
 
                 val expenseViewModel: NewExpenseViewModel = viewModel {
-                    NewExpenseViewModel(initialGroupId = groupId)
+                    NewExpenseViewModel(
+                        initialGroupId = groupId,
+                        appDb = AppDatabase.getInstance(context)
+                    )
                 }
 
                 NewExpenseScreen(viewModel = expenseViewModel, onCreate = {
@@ -221,11 +235,13 @@ fun AppNavigation() {
 
             composable<PaymentRoute> { backStackEntry ->
                 val route = backStackEntry.toRoute<PaymentRoute>()
+                val context = LocalContext.current
                 val paymentViewModel: PaymentViewModel = viewModel {
                     PaymentViewModel(
                         expenseId = UUID.fromString(route.expenseId),
                         payAmount = route.payAmount,
-                        groupId = UUID.fromString(route.groupId)
+                        groupId = UUID.fromString(route.groupId),
+                        appDb = AppDatabase.getInstance(context)
                     )
                 }
 

@@ -27,9 +27,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.freaky.iou.ui.data.AppDatabase
 import com.freaky.iou.ui.payment.components.NumberField
 import com.freaky.iou.ui.payment.viewmodels.PaymentViewModel
 import com.freaky.iou.ui.theme.IOUTheme
@@ -47,6 +49,7 @@ fun PaymentScreen(
     val state = viewModel.state
     val haptic = LocalHapticFeedback.current
     val maxAmountKr = state.sliderState.valueRange.endInclusive.roundToInt() / 100.0
+    val context = LocalContext.current
 
     LaunchedEffect(state.sliderState) {
         snapshotFlow { state.sliderState.value.roundToInt() }
@@ -115,7 +118,7 @@ fun PaymentScreen(
 
                 Button(
                     onClick = {
-                        viewModel.onPay(onSuccess = onPaymentSuccess)
+                        viewModel.onPay(context = context, onSuccess = onPaymentSuccess)
                     },
                     enabled = !state.isLoading,
                     modifier = Modifier.fillMaxWidth()
@@ -138,12 +141,14 @@ fun PaymentScreen(
 @Preview(showBackground = true)
 @Composable
 fun PaymentScreenPreview() {
+    val context = LocalContext.current
     IOUTheme(darkTheme = true) {
         val previewViewModel = remember {
             PaymentViewModel(
                 expenseId = UUID.randomUUID(),
                 payAmount = 20_000, // 200.00 kr in øre
-                groupId = UUID.randomUUID()
+                groupId = UUID.randomUUID(),
+                appDb = AppDatabase.getInstance(context)
             )
         }
         PaymentScreen(viewModel = previewViewModel)

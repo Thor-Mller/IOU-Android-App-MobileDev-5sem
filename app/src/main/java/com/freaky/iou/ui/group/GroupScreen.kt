@@ -37,6 +37,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,6 +55,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.freaky.iou.ui.data.models.Expense
 import com.freaky.iou.ui.data.models.Group
 import com.freaky.iou.ui.helpers.toKrString
+import com.freaky.iou.ui.offline.observeIsOnline
 import com.freaky.iou.ui.theme.IOUTheme
 
 private enum class ExpenseTab(val title: String) {
@@ -72,6 +74,9 @@ fun GroupScreen(
 ) {
     val state = viewModel.groupState
     var selectedTab by rememberSaveable { mutableStateOf(ExpenseTab.ACTIVE) }
+    val context = LocalContext.current
+    val isOnline by remember(context) { observeIsOnline(context) }
+        .collectAsState(initial = true)
 
     val totalGroupExpenses = remember(state.activeExpenses, state.archivedExpenses) {
         state.activeExpenses.sumOf { it.amount } + state.archivedExpenses.sumOf { it.amount }
@@ -293,17 +298,39 @@ fun GroupScreen(
                 }
             }
 
-            // Bottom Add Button
+// Bottom Add Button
             IconButton(
-                onClick = onAddExpense,
+                onClick = {
+                    if (isOnline) {
+                        onAddExpense()
+                    } else {
+                        Toast.makeText(
+                            context,
+                            "You need to be online to create an expense",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                },
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp),
                 colors = IconButtonDefaults.iconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer
+                    containerColor = if (isOnline) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceVariant
+                    }
                 )
             ) {
-                Icon(Icons.Default.Add, contentDescription = "Add expense")
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = if (isOnline) "Add expense" else "Offline — cannot add expense",
+                    tint = if (isOnline) {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                    }
+                )
             }
         }
     }
@@ -390,7 +417,7 @@ private fun ExpenseCard(
                 onClick = {
                     if (isOwner) {
                         onDeleteExpense(expense)
-                        viewModel.deleteExpense(expense.id)
+                        viewModel.deleteExpense(expense.id, context)
                     } else {
                         Toast.makeText(
                             context,

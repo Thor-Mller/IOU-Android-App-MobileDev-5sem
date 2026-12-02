@@ -1,15 +1,19 @@
 package com.freaky.iou.ui.newgroup
 
+import android.app.Application
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.lifecycle.ViewModel
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.freaky.iou.ui.data.AppDatabase
 import com.freaky.iou.ui.data.Database
+import com.freaky.iou.ui.data.models.Group
 import com.freaky.iou.ui.data.models.User
+import com.freaky.iou.ui.offline.GroupUser
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
@@ -19,7 +23,8 @@ import java.util.UUID
 import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(FlowPreview::class)
-class NewGroupViewModel : ViewModel() {
+class NewGroupViewModel(application: Application) : AndroidViewModel(application) {
+    private val appDb = AppDatabase.getInstance(application)
 
     var state by mutableStateOf(NewGroupState())
         private set
@@ -41,10 +46,11 @@ class NewGroupViewModel : ViewModel() {
     }
 
     init {
-        // Automatically observe TextFieldState changes with debounce
         viewModelScope.launch {
-            snapshotFlow { state.usernameState.text.toString() }.debounce(300.milliseconds)
-                .distinctUntilChanged().collectLatest { query ->
+            snapshotFlow { state.usernameState.text.toString() }
+                .debounce(300.milliseconds)
+                .distinctUntilChanged()
+                .collectLatest { query ->
                     searchUsers(query)
                 }
         }
@@ -62,6 +68,7 @@ class NewGroupViewModel : ViewModel() {
         errorMessage = null
 
         Database.searchUsersByUsername(trimmed).onSuccess { users ->
+            appDb.userDao().upsertAll(users)
             val existingIds = state.members.map { it.id }.toSet()
             val currentUid = Database.currentUser?.uid
             searchResults = users.filter { it.id !in existingIds && it.id != currentUid }
@@ -102,18 +109,38 @@ class NewGroupViewModel : ViewModel() {
             }
 
             Database.createGroup(groupName).onSuccess { groupId ->
-                // Do NOT add currentUid here — CreateGroup already inserts you!
-                val otherUserIds =
-                    state.members.map { it.id }.filter { it != currentUid }.distinct()
+                // Do NOT add currentUid remotely — CreateGroup already inserts you!
+                val otherMembers = state.members
+                    .filter { it.id != currentUid }
+                    .distinctBy { it.id }
 
-                val addResults = otherUserIds.map { uid ->
-                    Database.addUserToGroup(groupId = groupId, userId = uid)
+                val addResults = otherMembers.map { member ->
+                    Database.addUserToGroup(groupId = groupId, userId = member.id)
                 }
 
                 val failed = addResults.firstOrNull { it.isFailure }
                 if (failed != null) {
                     errorMessage = failed.exceptionOrNull()?.message ?: "Failed to add some members"
                 } else {
+                    // Cache group, creator, and member links in Room for immediate offline availability
+                    val creator = Database.getCurrentUser().getOrNull()
+                        ?: appDb.userDao().getUserById(currentUid)
+                        ?: User(id = currentUid)
+
+                    val allMembers = (otherMembers + creator).distinctBy { it.id }
+
+                    appDb.userDao().upsertAll(allMembers)
+                    appDb.groupDao().upsert(
+                        Group(
+                            id = groupId,
+                            name = groupName,
+                            creator = creator
+                        )
+                    )
+                    appDb.groupDao().upsertGroupUsers(
+                        allMembers.map { GroupUser(groupId = groupId, userId = it.id) }
+                    )
+
                     onSuccess(groupId)
                 }
             }.onFailure { error ->

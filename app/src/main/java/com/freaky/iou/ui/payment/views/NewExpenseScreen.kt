@@ -46,12 +46,14 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.freaky.iou.ui.data.AppDatabase
 import com.freaky.iou.ui.expense.NewExpenseViewModel
 import com.freaky.iou.ui.helpers.formatPercent
 import com.freaky.iou.ui.helpers.toKrString
@@ -437,13 +439,15 @@ fun NewExpenseScreen(
 @Preview(showBackground = true, showSystemUi = true)
 @Composable
 fun NewExpenseScreenPreview() {
+    val context = LocalContext.current
     IOUTheme(darkTheme = false) {
         val mockViewModel = remember {
             NewExpenseViewModel(
                 initialTitle = "Groceries",
                 initialAmount = 30_000, // 300.00 kr in øre
                 initialGroupId = UUID.randomUUID(),
-                initialMembers = listOf("Person 1", "Person 2", "Person 3")
+                initialMembers = listOf("Person 1", "Person 2", "Person 3"),
+                appDb = AppDatabase.getInstance(context)
             ).apply {
                 onMemberPercentageChange("Person 1", 5_000)
                 onMemberPercentageChange("Person 2", 3_000)

@@ -1,5 +1,6 @@
 package com.freaky.iou.ui.payment.viewmodels
 
+import android.content.Context
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SliderState
@@ -8,11 +9,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.freaky.iou.ui.data.AppDatabase
 import com.freaky.iou.ui.data.Database
 import com.freaky.iou.ui.helpers.parseToCents
 import com.freaky.iou.ui.helpers.toKrString
+import com.freaky.iou.ui.offline.PendingRequest
+import com.freaky.iou.ui.offline.SyncAction
+import com.freaky.iou.ui.offline.SyncWorker
 import com.freaky.iou.ui.payment.states.PaymentState
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import org.json.JSONObject
 import java.util.UUID
 import kotlin.math.roundToInt
 
@@ -20,7 +27,8 @@ import kotlin.math.roundToInt
 class PaymentViewModel(
     private val expenseId: UUID,
     private val groupId: UUID,
-    payAmount: Int
+    payAmount: Int,
+    private val appDb: AppDatabase
 ) : ViewModel() {
 
     private val maxAmountCents: Int = payAmount.coerceAtLeast(0)
@@ -72,7 +80,7 @@ class PaymentViewModel(
         }
     }
 
-    fun onPay(onSuccess: () -> Unit = {}) {
+    fun onPay(context: Context, onSuccess: () -> Unit = {}) {
         if (state.isLoading) return
 
         val rawText = state.amountState.text.toString()
@@ -87,21 +95,52 @@ class PaymentViewModel(
         viewModelScope.launch {
             state = state.copy(isLoading = true, error = null)
 
-            Database.addPaymentToExpense(
-                groupId = groupId,
-                expenseId = expenseId,
-                paymentAmount = amountCents,
-            )
-                .onSuccess {
-                    state = state.copy(isLoading = false)
-                    onSuccess()
-                }
-                .onFailure { throwable ->
-                    state = state.copy(
-                        isLoading = false,
-                        error = throwable.message ?: "Payment failed."
+            // 1. Update cached expense's payed amount in Room
+            val existingExpense = appDb.expenseDao().observeExpenses(groupId).first()
+                .find { it.id == expenseId }
+            if (existingExpense != null) {
+                val updatedPayed = (existingExpense.payed + amountCents)
+                    .coerceAtMost(existingExpense.amount)
+                appDb.expenseDao().saveAll(
+                    listOf(existingExpense.copy(payed = updatedPayed))
+                )
+            }
+
+            // 2. Reduce the current user's remaining share in Room
+            val uid = Database.currentUser?.uid
+            if (uid != null) {
+                val existingProvider = appDb.expenseProviderDao()
+                    .observeProvidersForExpense(expenseId)
+                    .first()
+                    .find { it.userId == uid }
+                if (existingProvider != null) {
+                    val remainingShare = (existingProvider.shareAmount - amountCents)
+                        .coerceAtLeast(0L)
+                    appDb.expenseProviderDao().upsert(
+                        existingProvider.copy(shareAmount = remainingShare)
                     )
                 }
+            }
+
+            // 3. Queue payment for background sync
+            val payload = JSONObject().apply {
+                put("expenseId", expenseId.toString())
+                put("paymentAmount", amountCents)
+                put("groupId", groupId.toString())
+            }.toString()
+
+            appDb.pendingRequestDao().enqueue(
+                PendingRequest(
+                    actionType = SyncAction.ADD_PAYMENT,
+                    payload = payload
+                )
+            )
+
+            // 4. Schedule WorkManager to sync when online
+            SyncWorker.enqueue(context)
+
+            state = state.copy(isLoading = false)
+            onSuccess()
         }
     }
 }

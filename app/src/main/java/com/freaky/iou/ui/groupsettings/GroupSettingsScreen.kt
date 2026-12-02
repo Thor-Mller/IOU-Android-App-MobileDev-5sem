@@ -32,10 +32,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -55,7 +56,7 @@ fun GroupSettingsScreen(
 ) {
 
     val state = viewModel.state
-
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
     var memberToRemove by remember { mutableStateOf<User?>(null) }
@@ -89,7 +90,7 @@ fun GroupSettingsScreen(
                             Text("Cancel")
                         }
                         Button(
-                            onClick = { scope.launch { viewModel.onSaveClicked(goBack) } },
+                            onClick = { scope.launch { viewModel.onSaveClicked(context, goBack) } },
                             modifier = Modifier.weight(1f)
                         ) {
                             Text("Save")
@@ -192,7 +193,7 @@ fun GroupSettingsScreen(
                 Button(
                     onClick = {
                         scope.launch {
-                            viewModel.onDeleteGroupClicked(goHome)
+                            viewModel.onDeleteGroupClicked(context, goHome)
                         }
                     },
                     colors = ButtonDefaults.buttonColors(

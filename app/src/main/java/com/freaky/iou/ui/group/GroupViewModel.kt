@@ -1,41 +1,102 @@
 package com.freaky.iou.ui.group
 
+import android.content.Context
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.freaky.iou.ui.data.AppDatabase
 import com.freaky.iou.ui.data.Database
-import com.freaky.iou.ui.data.models.User
+import com.freaky.iou.ui.offline.ExpenseProvider
+import com.freaky.iou.ui.offline.PendingRequest
+import com.freaky.iou.ui.offline.SyncAction
+import com.freaky.iou.ui.offline.SyncWorker
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
+import org.json.JSONObject
 import java.util.UUID
 
 class GroupViewModel(
-    private val groupId: UUID
+    private val groupId: UUID,
+    private val appDb: AppDatabase
 ) : ViewModel() {
 
     var groupState by mutableStateOf(GroupState())
         private set
 
     init {
+        observeCache()
         refresh()
     }
 
-    fun deleteExpense(expenseId: UUID) {
+    private fun observeCache() {
+        // 1. Observe cached group info
         viewModelScope.launch {
-            Database.deleteExpense(expenseId)
-                .onSuccess { refresh() }
-                .onFailure { e ->
-                    groupState = groupState.copy(error = e.message ?: "Failed to delete expense")
+            appDb.groupDao().observeGroup(groupId).collect { cachedGroup ->
+                if (cachedGroup != null) {
+                    groupState.groupNameState.setTextAndPlaceCursorAtEnd(cachedGroup.name)
+                    groupState = groupState.copy(group = cachedGroup)
                 }
+            }
+        }
+
+        // 2. Observe cached expenses (updates automatically on refresh OR offline delete)
+        viewModelScope.launch {
+            appDb.expenseDao().observeExpenses(groupId).collect { cachedExpenses ->
+                val (active, archived) = cachedExpenses.partition { it.payed < it.amount }
+                groupState = groupState.copy(
+                    activeExpenses = active,
+                    archivedExpenses = archived
+                )
+            }
+        }
+
+        // 3. Observe cached current user so ownership checks work offline after restart
+        val uid = Database.currentUser?.uid
+        if (uid != null) {
+            viewModelScope.launch {
+                appDb.userDao().observeUser(uid).collect { cachedUser ->
+                    if (cachedUser != null) {
+                        groupState = groupState.copy(currentUser = cachedUser)
+                    }
+                }
+            }
+        }
+    }
+
+    fun deleteExpense(expenseId: UUID, context: Context) {
+        viewModelScope.launch {
+            // 1. Remove from Room immediately (triggers observeCache -> UI updates right away)
+            appDb.expenseDao().deleteById(expenseId)
+            appDb.expenseProviderDao().deleteByExpenseId(expenseId)
+
+            // 2. Queue the remote delete for background sync
+            val payload = JSONObject().apply {
+                put("expenseId", expenseId.toString())
+            }.toString()
+
+            appDb.pendingRequestDao().enqueue(
+                PendingRequest(
+                    actionType = SyncAction.DELETE_EXPENSE,
+                    payload = payload
+                )
+            )
+
+            // 3. Schedule WorkManager to sync when online
+            SyncWorker.enqueue(context)
         }
     }
 
     fun refresh() {
         viewModelScope.launch {
-            groupState = groupState.copy(isLoading = true, error = null)
+            // Only show a full-screen spinner if we don't have cached data yet
+            val hasCache = groupState.group != null ||
+                    groupState.activeExpenses.isNotEmpty() ||
+                    groupState.archivedExpenses.isNotEmpty()
+
+            groupState = groupState.copy(isLoading = !hasCache, error = null)
 
             val groupDeferred = async { Database.getGroupData(groupId) }
             val expensesDeferred = async { Database.getExpensesInGroup(groupId) }
@@ -47,27 +108,39 @@ class GroupViewModel(
             val expensesResult = expensesDeferred.await()
             val userSharesResult = userSharesDeferred.await()
 
-            groupResult.onSuccess { group ->
-                groupState.groupNameState.setTextAndPlaceCursorAtEnd(group.name)
+            // Save successful fetches into Room (observeCache() updates the UI)
+            groupResult.onSuccess { appDb.groupDao().upsert(it) }
+            expensesResult.onSuccess { appDb.expenseDao().saveAll(it) }
+            currentUserResult.onSuccess { appDb.userDao().upsert(it) }
+
+            val currentUser = currentUserResult.getOrDefault(groupState.currentUser)
+
+            userSharesResult.onSuccess { sharesMap ->
+                if (currentUser.id.isNotBlank()) {
+                    val providers = sharesMap.map { (expense, amount) ->
+                        ExpenseProvider(
+                            expenseId = expense.id,
+                            userId = currentUser.id,
+                            shareAmount = amount.toLong()
+                        )
+                    }
+                    appDb.expenseProviderDao().upsertAll(providers)
+                }
             }
 
-            val currentUser = currentUserResult.getOrDefault(User())
-
-            val (activeExpenses, archivedExpenses) = expensesResult.getOrNull()
-                ?.partition { it.payed < it.amount }
-                ?: (groupState.activeExpenses to groupState.archivedExpenses)
-
-            val firstError = listOf(groupResult, expensesResult, userSharesResult)
-                .firstNotNullOfOrNull { it.exceptionOrNull()?.message }
+            // Only show blocking error screen if offline AND nothing is cached
+            val firstError = if (!hasCache && groupResult.isFailure && expensesResult.isFailure) {
+                listOf(groupResult, expensesResult, userSharesResult, currentUserResult)
+                    .firstNotNullOfOrNull { it.exceptionOrNull()?.message }
+            } else {
+                null
+            }
 
             groupState = groupState.copy(
-                group = groupResult.getOrDefault(groupState.group),
-                activeExpenses = activeExpenses,
-                archivedExpenses = archivedExpenses,
                 userShares = userSharesResult.getOrDefault(groupState.userShares),
                 error = firstError,
                 isLoading = false,
-                currentUser = currentUser,
+                currentUser = currentUser
             )
         }
     }

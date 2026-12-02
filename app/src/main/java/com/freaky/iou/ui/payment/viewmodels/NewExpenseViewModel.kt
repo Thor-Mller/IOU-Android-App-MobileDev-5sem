@@ -5,14 +5,22 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.freaky.iou.ui.data.AppDatabase
 import com.freaky.iou.ui.data.Database
+import com.freaky.iou.ui.data.models.Expense
+import com.freaky.iou.ui.data.models.Group
 import com.freaky.iou.ui.data.models.User
+import com.freaky.iou.ui.offline.ExpenseProvider
+import com.freaky.iou.ui.offline.GroupUser
 import com.freaky.iou.ui.payment.states.ExpenseState
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import java.math.RoundingMode
 import java.util.UUID
 
 class NewExpenseViewModel(
+    private val appDb: AppDatabase,
     initialTitle: String = "",
     initialAmount: Int = 0,
     initialGroupId: UUID = UUID.randomUUID(),
@@ -52,16 +60,29 @@ class NewExpenseViewModel(
 
     fun loadGroupMembers(groupId: UUID) {
         viewModelScope.launch {
-            Database.getUsersInGroup(groupId).onSuccess { users ->
-                // Start the split with every group member, divided equally
-                val memberIds = uiState.getMembers() + users.map { it.id }
+            // 1. Pre-populate split immediately from cached group members
+            val cachedUsers = appDb.groupDao().observeUsersInGroup(groupId).first()
+            if (cachedUsers.isNotEmpty()) {
+                applyUsersToSplit(cachedUsers)
+            }
 
-                uiState = uiState.copy(
-                    memberPercentages = splitEquallyBps(memberIds),
-                    memberNamesToIds = uiState.memberNamesToIds + users.associate { it.username to it.id }
+            // 2. Refresh from remote and sync cache
+            Database.getUsersInGroup(groupId).onSuccess { users ->
+                appDb.userDao().upsertAll(users)
+                appDb.groupDao().upsertGroupUsers(
+                    users.map { GroupUser(groupId = groupId, userId = it.id) }
                 )
+                applyUsersToSplit(users)
             }
         }
+    }
+
+    private fun applyUsersToSplit(users: List<User>) {
+        val memberIds = (uiState.getMembers() + users.map { it.id }).distinct()
+        uiState = uiState.copy(
+            memberPercentages = splitEquallyBps(memberIds),
+            memberNamesToIds = uiState.memberNamesToIds + users.associate { it.username to it.id }
+        )
     }
 
     fun onTitleChange(newTitle: String) {
@@ -89,6 +110,7 @@ class NewExpenseViewModel(
         val updated = uiState.memberPercentages + (memberId to clamped)
         uiState = uiState.copy(memberPercentages = updated)
     }
+
     fun addDebtor(userId: String, username: String? = null) {
         val cleanId = userId.trim()
         if (cleanId.isBlank() || uiState.getMembers().contains(cleanId)) return
@@ -129,11 +151,16 @@ class NewExpenseViewModel(
                 memberBps = uiState.memberPercentages
             )
 
-            val currentUser = Database.getCurrentUser().getOrDefault(User())
-            val currentUserShare = exactShares[currentUser.id]
+            val uid = Database.currentUser?.uid
+            val currentUser = Database.getCurrentUser().getOrNull()
+                ?: uid?.let { appDb.userDao().getUserById(it) }
+                ?: User(id = uid.orEmpty())
+
+            val currentUserShare = exactShares[currentUser.id] ?: 0
+            val cleanTitle = uiState.title.trim()
 
             val expenseResult = Database.createExpense(
-                name = uiState.title.trim(),
+                name = cleanTitle,
                 amount = uiState.totalAmount,
                 groupId = uiState.groupId
             )
@@ -158,13 +185,41 @@ class NewExpenseViewModel(
                         }
                     }
 
-                    if (currentUserShare != null) {
+                    if (currentUserShare > 0) {
                         Database.addPaymentToExpense(
-                            expenseId,
-                            currentUserShare,
+                            expenseId = expenseId,
+                            paymentAmount = currentUserShare,
                             groupId = uiState.groupId
                         )
                     }
+
+                    // Cache the new expense + shares in Room so GroupScreen updates immediately
+                    val cachedGroup = appDb.groupDao().observeGroup(uiState.groupId).firstOrNull()
+                        ?: Group(id = uiState.groupId)
+
+                    appDb.expenseDao().saveAll(
+                        listOf(
+                            Expense(
+                                id = expenseId,
+                                user = currentUser,
+                                name = cleanTitle,
+                                amount = uiState.totalAmount,
+                                payed = currentUserShare,
+                                group = cachedGroup
+                            )
+                        )
+                    )
+
+                    val providers = exactShares
+                        .filter { (_, shareCents) -> shareCents > 0 }
+                        .map { (memberId, shareCents) ->
+                            ExpenseProvider(
+                                expenseId = expenseId,
+                                userId = memberId,
+                                shareAmount = if (memberId == currentUser.id) 0L else shareCents.toLong()
+                            )
+                        }
+                    appDb.expenseProviderDao().upsertAll(providers)
 
                     isSaving = false
                     onSuccess(uiState)
@@ -182,13 +237,21 @@ class NewExpenseViewModel(
             searchResults = emptyList()
             return
         }
+        val existingIds = uiState.getMembers().toSet()
+
         Database.searchUsersInGroup(groupId, query)
             .onSuccess { users ->
-                val existingIds = uiState.getMembers().toSet()
                 searchResults = users.filterNot { it.id in existingIds }
             }
             .onFailure {
-                searchResults = emptyList()
+                // Fallback to cached group members if the lookup fails
+                searchResults = appDb.groupDao().observeUsersInGroup(groupId).first()
+                    .filter {
+                        it.id !in existingIds && it.username.contains(
+                            query.trim(),
+                            ignoreCase = true
+                        )
+                    }
             }
     }
 
