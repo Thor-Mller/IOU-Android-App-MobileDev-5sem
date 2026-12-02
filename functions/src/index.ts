@@ -118,6 +118,5 @@ export const notifyGroupOnExpense = onMutationExecuted(
     console.log(
       `New expense notifications: ${response.successCount} sent, ` +
       `${response.failureCount} failed.`
-    );
-  }
+    );  }
 );
