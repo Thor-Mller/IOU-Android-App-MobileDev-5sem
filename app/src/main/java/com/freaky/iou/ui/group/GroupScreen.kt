@@ -66,10 +66,9 @@ fun GroupScreen(
     onAddExpense: () -> Unit = {},
     onExpenseClick: (expense: Expense, shareAmount: Int, group: Group) -> Unit = { _, _, _ -> },
     onOpenSettings: () -> Unit = {},
-    onDeleteExpense: (expense: Expense) -> Unit = {}
+    onDeleteExpense: (expense: Expense) -> Unit = {},
     onBack: () -> Unit = {},
 ) {
-    val context = LocalContext.current
     val state = viewModel.groupState
     var selectedTab by rememberSaveable { mutableStateOf(ExpenseTab.ACTIVE) }
 
@@ -267,28 +266,22 @@ fun GroupScreen(
                                             ?: 0
                                         val isOwner = expense.user.id == state.currentUser.id
 
-                                        Row(
+                                        ExpenseCard(
+                                            expense = expense,
+                                            userShareAmount = userShare,
+                                            isArchived = selectedTab == ExpenseTab.ARCHIVED,
+                                            onClick = {
+                                                onExpenseClick(
+                                                    expense,
+                                                    userShare,
+                                                    state.group ?: Group()
+                                                )
+                                            },
+                                            onDeleteExpense = onDeleteExpense,
                                             modifier = Modifier.fillMaxWidth(),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            ExpenseCard(
-                                                expense = expense,
-                                                userShareAmount = userShare,
-                                                isArchived = selectedTab == ExpenseTab.ARCHIVED,
-                                                onClick = {
-                                                    onExpenseClick(
-                                                        expense,
-                                                        userShare,
-                                                        state.group ?: Group()
-                                                    )
-                                                },
-                                                onDeleteExpense = onDeleteExpense,
-                                                modifier = Modifier.weight(1f),
-                                                viewModel = viewModel,
-                                                isOwner = isOwner,
-                                            )
-                                        }
+                                            viewModel = viewModel,
+                                            isOwner = isOwner,
+                                        )
                                     }
                                 }
                             }
