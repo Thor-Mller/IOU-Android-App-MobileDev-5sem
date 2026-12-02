@@ -56,6 +56,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.freaky.iou.ui.helpers.DoubleBackToExit
 import com.freaky.iou.ui.theme.IOUTheme
 import java.util.UUID
 
@@ -101,6 +102,8 @@ fun HomeScreen(
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         viewModel.loadGroups()
     }
+
+    DoubleBackToExit()
 
     Surface(
         modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background
