@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.freaky.iou.ui.data.Database
+import com.freaky.iou.ui.data.models.User
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -22,6 +23,16 @@ class GroupViewModel(
         refresh()
     }
 
+    fun deleteExpense(expenseId: UUID) {
+        viewModelScope.launch {
+            Database.deleteExpense(expenseId)
+                .onSuccess { refresh() }
+                .onFailure { e ->
+                    groupState = groupState.copy(error = e.message ?: "Failed to delete expense")
+                }
+        }
+    }
+
     fun refresh() {
         viewModelScope.launch {
             groupState = groupState.copy(isLoading = true, error = null)
@@ -29,7 +40,9 @@ class GroupViewModel(
             val groupDeferred = async { Database.getGroupData(groupId) }
             val expensesDeferred = async { Database.getExpensesInGroup(groupId) }
             val userSharesDeferred = async { Database.getUserShareAmountInGroup(groupId) }
+            val currentUserDeferred = async { Database.getCurrentUser() }
 
+            val currentUserResult = currentUserDeferred.await()
             val groupResult = groupDeferred.await()
             val expensesResult = expensesDeferred.await()
             val userSharesResult = userSharesDeferred.await()
@@ -37,6 +50,8 @@ class GroupViewModel(
             groupResult.onSuccess { group ->
                 groupState.groupNameState.setTextAndPlaceCursorAtEnd(group.name)
             }
+
+            val currentUser = currentUserResult.getOrDefault(User())
 
             val (activeExpenses, archivedExpenses) = expensesResult.getOrNull()
                 ?.partition { it.payed < it.amount }
@@ -51,7 +66,8 @@ class GroupViewModel(
                 archivedExpenses = archivedExpenses,
                 userShares = userSharesResult.getOrDefault(groupState.userShares),
                 error = firstError,
-                isLoading = false
+                isLoading = false,
+                currentUser = currentUser,
             )
         }
     }

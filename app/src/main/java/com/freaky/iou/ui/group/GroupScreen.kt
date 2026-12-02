@@ -1,5 +1,6 @@
 package com.freaky.iou.ui.group
 
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Button
@@ -40,6 +42,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -62,7 +65,9 @@ fun GroupScreen(
     onAddExpense: () -> Unit = {},
     onExpenseClick: (expense: Expense, shareAmount: Int, group: Group) -> Unit = { _, _, _ -> },
     onOpenSettings: () -> Unit = {},
+    onDeleteExpense: (expense: Expense) -> Unit = {}
 ) {
+    val context = LocalContext.current
     val state = viewModel.groupState
     var selectedTab by rememberSaveable { mutableStateOf(ExpenseTab.ACTIVE) }
 
@@ -252,19 +257,30 @@ fun GroupScreen(
                                         val userShare = state.userShares[expense]
                                             ?: state.userShares.entries.find { it.key.id == expense.id }?.value
                                             ?: 0
+                                        val isOwner = expense.user.id == state.currentUser.id
 
-                                        ExpenseCard(
-                                            expense = expense,
-                                            userShareAmount = userShare,
-                                            isArchived = selectedTab == ExpenseTab.ARCHIVED,
-                                            onClick = {
-                                                onExpenseClick(
-                                                    expense,
-                                                    userShare,
-                                                    state.group ?: Group()
-                                                )
-                                            }
-                                        )
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            ExpenseCard(
+                                                expense = expense,
+                                                userShareAmount = userShare,
+                                                isArchived = selectedTab == ExpenseTab.ARCHIVED,
+                                                onClick = {
+                                                    onExpenseClick(
+                                                        expense,
+                                                        userShare,
+                                                        state.group ?: Group()
+                                                    )
+                                                },
+                                                onDeleteExpense = onDeleteExpense,
+                                                modifier = Modifier.weight(1f),
+                                                viewModel = viewModel,
+                                                isOwner = isOwner,
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -292,14 +308,22 @@ fun GroupScreen(
 
 @Composable
 private fun ExpenseCard(
-    expense: Expense, userShareAmount: Int, isArchived: Boolean, onClick: () -> Unit
+    expense: Expense,
+    userShareAmount: Int,
+    isArchived: Boolean,
+    onClick: () -> Unit,
+    onDeleteExpense: (expense: Expense) -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: GroupViewModel,
+    isOwner: Boolean,
 ) {
     val canPay = !isArchived && userShareAmount > 0
+    val context = LocalContext.current
 
     Card(
         onClick = onClick,
         enabled = canPay,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.secondaryContainer,
             disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant
@@ -355,6 +379,30 @@ private fun ExpenseCard(
                         MaterialTheme.colorScheme.primary
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                )
+            }
+            IconButton(
+                onClick = {
+                    if (isOwner) {
+                        onDeleteExpense(expense)
+                        viewModel.deleteExpense(expense.id)
+                    } else {
+                        Toast.makeText(
+                            context,
+                            "You are not the owner",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Delete,
+                    contentDescription = "Delete expense",
+                    tint = if (isOwner) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f)
                     }
                 )
             }

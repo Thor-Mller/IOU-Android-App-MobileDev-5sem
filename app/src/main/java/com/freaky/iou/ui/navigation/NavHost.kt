@@ -164,6 +164,8 @@ fun AppNavigation() {
                                 groupId = group.id.toString()
                             )
                         )
+                    },
+                    onDeleteExpense = {
                     }
                 )
             }
