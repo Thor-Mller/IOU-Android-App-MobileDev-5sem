@@ -265,7 +265,13 @@ object Database {
         )
     }
 
-    /**
+    suspend fun updateUserToken(token: String): Result<Unit> = safeCall {
+        ensureAuthenticated()
+        connector.updateUserFcmToken.execute(token)
+    }
+
+
+            /**
     -------------------- Transactions --------------------
      */
 

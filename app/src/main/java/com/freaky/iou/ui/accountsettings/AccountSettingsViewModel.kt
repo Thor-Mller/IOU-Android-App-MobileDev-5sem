@@ -14,8 +14,9 @@ class AccountSettingsViewModel : ViewModel() {
         )
     )
 
-    fun onLogOutClicked(goToLogin: () -> Unit) {
+    suspend fun onLogOutClicked(goToLogin: () -> Unit) {
         Database.signOut()
+        Database.updateUserToken("")
         goToLogin()
     }
 

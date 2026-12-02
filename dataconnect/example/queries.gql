@@ -66,6 +66,15 @@ query ListTransactions($groupId: UUID!) @auth(level: USER) {
   }
 }
 
+query GetGroupMemberTokens($groupId: UUID!) @auth(level: NO_ACCESS) {
+  groupUsers(where: { groupId: { eq: $groupId } }) {
+    user {
+      id
+      fcmToken
+    }
+  }
+}
+
 query GetCurrentUser @auth(level: USER) {
   user(key: { id_expr: "auth.uid" }) {
     id

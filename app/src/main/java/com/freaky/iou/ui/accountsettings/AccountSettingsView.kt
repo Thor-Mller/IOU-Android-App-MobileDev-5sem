@@ -59,7 +59,9 @@ fun AccountSettingsView(
             Spacer(modifier = Modifier.weight(1f))
 
             ButtonField("Log Out", {
-                viewModel.onLogOutClicked(goToLogin)
+                scope.launch {
+                    viewModel.onLogOutClicked(goToLogin)
+                }
             })
             ButtonField(
                 "Delete Account", {

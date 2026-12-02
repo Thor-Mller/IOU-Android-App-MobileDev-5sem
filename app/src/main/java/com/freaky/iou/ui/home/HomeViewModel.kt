@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.freaky.iou.ui.data.Database
 import com.freaky.iou.ui.newgroup.NewGroupState
+import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 
@@ -17,8 +18,20 @@ class HomeViewModel : ViewModel() {
 
     init {
         loadGroups()
+        syncFcmToken()
     }
 
+    fun syncFcmToken() {
+        FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
+            viewModelScope.launch {
+                try {
+                    Database.updateUserToken(token)
+                } catch (e: Exception) {
+                    // Handle network/auth failure
+                }
+            }
+        }
+    }
     fun loadGroups() {
         viewModelScope.launch {
             state = state.copy(isLoading = true, error = null)
