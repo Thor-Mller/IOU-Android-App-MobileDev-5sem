@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Settings
@@ -32,6 +33,7 @@ import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -62,6 +64,7 @@ fun GroupScreen(
     onAddExpense: () -> Unit = {},
     onExpenseClick: (expense: Expense, shareAmount: Int, group: Group) -> Unit = { _, _, _ -> },
     onOpenSettings: () -> Unit = {},
+    onBack: () -> Unit = {},
 ) {
     val state = viewModel.groupState
     var selectedTab by rememberSaveable { mutableStateOf(ExpenseTab.ACTIVE) }
@@ -101,6 +104,12 @@ fun GroupScreen(
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                IconButton(onClick = onBack) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back"
+                    )
+                }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(text = state.group?.name?.ifBlank { "Group" } ?: "Group",
                         style = MaterialTheme.typography.titleLarge)
@@ -114,14 +123,12 @@ fun GroupScreen(
                 }
                 IconButton(onClick = onOpenSummary) {
                     Icon(
-                        imageVector = Icons.Outlined.Info,
-                        contentDescription = "Summary Page"
+                        imageVector = Icons.Outlined.Info, contentDescription = "Summary Page"
                     )
                 }
                 IconButton(onClick = onOpenSettings) {
                     Icon(
-                        imageVector = Icons.Outlined.Settings,
-                        contentDescription = "Settings Page"
+                        imageVector = Icons.Outlined.Settings, contentDescription = "Settings Page"
                     )
                 }
             }
@@ -238,33 +245,35 @@ fun GroupScreen(
                                     )
                                 }
                             } else {
-                                LazyColumn(
+                                PullToRefreshBox(
+                                    isRefreshing = state.isLoading,
+                                    onRefresh = { viewModel.refresh() },
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .weight(1f),
-                                    contentPadding = PaddingValues(
-                                        horizontal = 16.dp, vertical = 12.dp
-                                    ),
-                                    verticalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
-                                    items(
-                                        items = displayedExpenses, key = { it.id }) { expense ->
-                                        val userShare = state.userShares[expense]
-                                            ?: state.userShares.entries.find { it.key.id == expense.id }?.value
-                                            ?: 0
 
-                                        ExpenseCard(
-                                            expense = expense,
-                                            userShareAmount = userShare,
-                                            isArchived = selectedTab == ExpenseTab.ARCHIVED,
-                                            onClick = {
-                                                onExpenseClick(
-                                                    expense,
-                                                    userShare,
-                                                    state.group ?: Group()
-                                                )
-                                            }
-                                        )
+                                    LazyColumn(
+                                        contentPadding = PaddingValues(
+                                            horizontal = 16.dp, vertical = 12.dp
+                                        ), verticalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        items(
+                                            items = displayedExpenses, key = { it.id }) { expense ->
+                                            val userShare = state.userShares[expense]
+                                                ?: state.userShares.entries.find { it.key.id == expense.id }?.value
+                                                ?: 0
+
+                                            ExpenseCard(
+                                                expense = expense,
+                                                userShareAmount = userShare,
+                                                isArchived = selectedTab == ExpenseTab.ARCHIVED,
+                                                onClick = {
+                                                    onExpenseClick(
+                                                        expense, userShare, state.group ?: Group()
+                                                    )
+                                                })
+                                        }
                                     }
                                 }
                             }
@@ -365,7 +374,7 @@ private fun ExpenseCard(
 @Preview
 @Composable
 fun GroupScreenPreview() {
-    IOUTheme() {
+    IOUTheme {
         GroupScreen(viewModel())
     }
 }

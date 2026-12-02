@@ -147,11 +147,14 @@ fun AppNavigation() {
 
                 GroupScreen(
                     viewModel = groupViewModel,
+                    onBack = {
+                        navController.navigateUp()
+                    },
                     onOpenSummary = {
                         navController.navigate(GroupSummaryRoute(groupId = route.groupId))
                     },
                     onOpenSettings = {
-                      navController.navigate(GroupSettingsRoute(groupId = route.groupId))
+                        navController.navigate(GroupSettingsRoute(groupId = route.groupId))
                     },
                     onAddExpense = {
                         navController.navigate(NewExpenseRoute(groupId = route.groupId))

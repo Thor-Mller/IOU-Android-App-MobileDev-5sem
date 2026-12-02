@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.freaky.iou.ui.helpers.DoubleBackToExit
 import com.freaky.iou.ui.theme.IOUTheme
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.launch
@@ -48,6 +49,8 @@ fun ReAuthScreen(
     var error by remember { mutableStateOf<String?>(null) }
 
     val scope = rememberCoroutineScope()
+
+    DoubleBackToExit()
 
     fun showPrompt() {
         if (activity == null) return
