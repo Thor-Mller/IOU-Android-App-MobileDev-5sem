@@ -93,7 +93,8 @@ fun GroupScreen(
     }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        viewModel.refresh()
+
+    viewModel.refresh()
     }
 
     Surface(

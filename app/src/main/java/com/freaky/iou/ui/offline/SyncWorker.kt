@@ -22,13 +22,11 @@ object SyncAction {
     const val ADD_DEBTOR = "ADD_DEBTOR"
     const val REMOVE_DEBTOR = "REMOVE_DEBTOR"
     const val ADD_PAYMENT = "ADD_PAYMENT"
-
     // Groups
     const val UPDATE_GROUP = "UPDATE_GROUP"
     const val DELETE_GROUP = "DELETE_GROUP"
     const val ADD_USER_TO_GROUP = "ADD_USER_TO_GROUP"
     const val REMOVE_USER_FROM_GROUP = "REMOVE_USER_FROM_GROUP"
-
     // User
     const val UPDATE_FCM_TOKEN = "UPDATE_FCM_TOKEN"
 }

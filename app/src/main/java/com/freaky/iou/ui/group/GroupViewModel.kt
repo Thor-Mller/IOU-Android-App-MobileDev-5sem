@@ -9,11 +9,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.freaky.iou.ui.data.AppDatabase
 import com.freaky.iou.ui.data.Database
+import com.freaky.iou.ui.data.models.Expense
 import com.freaky.iou.ui.offline.ExpenseProvider
 import com.freaky.iou.ui.offline.PendingRequest
 import com.freaky.iou.ui.offline.SyncAction
 import com.freaky.iou.ui.offline.SyncWorker
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.util.UUID
@@ -42,25 +44,55 @@ class GroupViewModel(
             }
         }
 
-        // 2. Observe cached expenses (updates automatically on refresh OR offline delete)
-        viewModelScope.launch {
-            appDb.expenseDao().observeExpenses(groupId).collect { cachedExpenses ->
-                val (active, archived) = cachedExpenses.partition { it.payed < it.amount }
-                groupState = groupState.copy(
-                    activeExpenses = active,
-                    archivedExpenses = archived
-                )
-            }
-        }
-
-        // 3. Observe cached current user so ownership checks work offline after restart
         val uid = Database.currentUser?.uid
         if (uid != null) {
+            // 2. Observe cached current user
             viewModelScope.launch {
                 appDb.userDao().observeUser(uid).collect { cachedUser ->
                     if (cachedUser != null) {
                         groupState = groupState.copy(currentUser = cachedUser)
                     }
+                }
+            }
+
+            // 3. Combine cached expenses + cached user shares together
+            viewModelScope.launch {
+                combine(
+                    appDb.expenseDao().observeExpenses(groupId),
+                    appDb.expenseProviderDao().observeUserSharesInGroup(
+                        userId = uid,
+                        groupId = groupId
+                    )
+                ) { cachedExpenses, expenseProviders ->
+                    val (active, archived) = cachedExpenses.partition { it.payed < it.amount }
+                    val expenseById = cachedExpenses.associateBy { it.id }
+
+                    val userShareMap: Map<Expense, Int> = expenseProviders
+                        .mapNotNull { provider ->
+                            expenseById[provider.expenseId]?.let { expense ->
+                                expense to provider.shareAmount.toInt()
+                            }
+                        }
+                        .toMap()
+
+                    Triple(active, archived, userShareMap)
+                }.collect { (active, archived, userShareMap) ->
+                    groupState = groupState.copy(
+                        activeExpenses = active,
+                        archivedExpenses = archived,
+                        userShares = userShareMap
+                    )
+                }
+            }
+        } else {
+            // Fallback if uid is null: still observe expenses
+            viewModelScope.launch {
+                appDb.expenseDao().observeExpenses(groupId).collect { cachedExpenses ->
+                    val (active, archived) = cachedExpenses.partition { it.payed < it.amount }
+                    groupState = groupState.copy(
+                        activeExpenses = active,
+                        archivedExpenses = archived
+                    )
                 }
             }
         }

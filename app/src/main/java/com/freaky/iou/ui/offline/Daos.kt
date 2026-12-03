@@ -157,7 +157,6 @@ interface ExpenseProviderDao {
 
     @Query("SELECT * FROM expense_providers WHERE expenseId = :expenseId")
     fun observeProvidersForExpense(expenseId: UUID): Flow<List<ExpenseProvider>>
-
     @Query(
         """
         SELECT expense_providers.* FROM expense_providers
@@ -170,3 +169,19 @@ interface ExpenseProviderDao {
     @Query("DELETE FROM expense_providers WHERE expenseId = :expenseId")
     suspend fun deleteByExpenseId(expenseId: UUID)
 }
+
+@Dao
+interface GroupUserDao {
+    @Upsert
+    suspend fun upsert(user: GroupUser)
+
+    @Upsert
+    suspend fun upsertAll(users: List<GroupUser>)
+
+    @Query("SELECT * FROM group_users WHERE groupId = :groupId")
+    fun observeUsersInGroup(groupId: UUID): Flow<List<GroupUser>>
+
+    @Query("DELETE FROM group_users WHERE userId = :userId")
+    suspend fun deleteByUserId(userId: String)
+}
+
